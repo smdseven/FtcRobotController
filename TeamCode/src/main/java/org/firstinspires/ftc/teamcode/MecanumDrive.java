@@ -16,10 +16,12 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
  * When a sensor is added, give it a name in the Driver Hub configuration and look it
  * up here. Do not repeat hardwareMap.get in each OpMode.
  *
- * After the wheel powers are mixed, one saved percentage scales all four motors.
- * drive() uses the max-speed percentage. The slow overload uses the slow-speed
- * percentage by itself. The two percentages are stored in the Control Hub app's
- * shared preferences, read in init(), and committed as soon as they change.
+ * After the wheel powers are mixed, teleop scales all four motors by a saved
+ * percentage. drive() uses the max-speed percentage. The slow overload uses the
+ * slow-speed percentage by itself. driveUnscaled() applies no percentage, so a
+ * timed autonomous path does not change length when those trims change. The two
+ * percentages are stored in the Control Hub app's shared preferences, read in
+ * init(), and committed as soon as they change. They affect Match Teleop only.
  */
 public class MecanumDrive {
 
@@ -90,6 +92,20 @@ public class MecanumDrive {
      * slow-speed percentage is the only scale. The max-speed percentage is not applied.
      */
     public void drive(double axial, double lateral, double yaw, boolean slow) {
+        applyMixedPower(axial, lateral, yaw, slow ? slowScale : maxScale);
+    }
+
+    /**
+     * Same wheel mix as {@link #drive(double, double, double)}, with no max or slow
+     * percentage. Timed autonomous uses this so a teleop speed trim does not change
+     * how far the robot travels.
+     * axial: forward is positive. lateral: right is positive. yaw: clockwise is positive.
+     */
+    public void driveUnscaled(double axial, double lateral, double yaw) {
+        applyMixedPower(axial, lateral, yaw, 1.0);
+    }
+
+    private void applyMixedPower(double axial, double lateral, double yaw, double scale) {
         double frontLeftPower = axial + lateral + yaw;
         double frontRightPower = axial - lateral - yaw;
         double backLeftPower = axial - lateral + yaw;
@@ -105,7 +121,6 @@ public class MecanumDrive {
             backRightPower /= max;
         }
 
-        double scale = slow ? slowScale : maxScale;
         frontLeftDrive.setPower(frontLeftPower * scale);
         frontRightDrive.setPower(frontRightPower * scale);
         backLeftDrive.setPower(backLeftPower * scale);

@@ -61,7 +61,7 @@ L2 and L1 control the nectar shooter. R2 and R1 control the pollen shooter. The 
 
 A trigger counts as pressed once it reaches halfway down. A light rest on the trigger does not start a shot. The trigger has to be released and pressed again before that shooter will run another cycle. Holding it through the end of a cycle does not fire again. A press during a cycle is ignored. If a bumper and its trigger are held together, the bumper wins and that cycle is cancelled.
 
-Before any of these values have been trimmed, each shooter uses full speed, a gate block position of 0.15, an open position of 0.55, a spin-up of 0.75 seconds, a release of 1.00 seconds, and a close of 0.40 seconds. The intake starts at full forward speed. Drive max speed starts at 100% and drive slow speed starts at 30%. Trimmed values are stored on the Control Hub as they change. The next Match Teleop run, a later autonomous run, and a Control Hub reboot all start from those saved values. Autonomous driving uses the max-speed percentage.
+Before any of these values have been trimmed, each shooter uses full speed, a gate block position of 0.15, an open position of 0.55, a spin-up of 0.75 seconds, a release of 1.00 seconds, and a close of 0.40 seconds. The intake starts at full forward speed. Drive max speed starts at 100% and drive slow speed starts at 30%. Trimmed values are stored on the Control Hub as they change. The next Match Teleop run, a later autonomous run, and a Control Hub reboot all start from those saved values. The max-speed percentage applies only in Match Teleop.
 
 The Driver Hub configuration needs a servo named `nectar_gate` and a servo named `pollen_gate`, one on each shooter. Both are goBILDA 2000-0025-0002 servos left in their factory positional mode.
 
