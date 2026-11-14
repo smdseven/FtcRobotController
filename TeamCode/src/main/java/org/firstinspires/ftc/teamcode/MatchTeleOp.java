@@ -66,30 +66,25 @@ import com.qualcomm.robotcore.util.ElapsedTime;
  * returns to the saved max-speed percentage.
  * Hold Triangle for 3 seconds to enter trim. A later press leaves trim.
  * D-pad up and down choose one saved value. The right stick raises or lowers it.
+ *
+ * The control loop lives in MatchControls so Experimental Teleop can use the same behavior.
  */
 
 @TeleOp(name = "Match Teleop", group = "Drive")
 public class MatchTeleOp extends LinearOpMode {
 
-    private static final float STICK_DEADZONE = 0.05f;
-    private static final double TRIM_ENTER_HOLD_SECONDS = 3.0;
-
     private ElapsedTime runtime = new ElapsedTime();
     private ElapsedTime loopTimer = new ElapsedTime();
-    private boolean speedTrimEnabled = false;
-    private double triangleHoldSeconds = 0;
-    private boolean ignoreTriangleUntilRelease = false;
-    private TrimTarget trimTarget = TrimTarget.NECTAR_SPEED;
-    private Shooters shooters;
 
     @Override
     public void runOpMode() {
         MecanumDrive drive = new MecanumDrive(hardwareMap);
         Intake intake = new Intake(hardwareMap);
-        shooters = new Shooters(hardwareMap);
+        Shooters shooters = new Shooters(hardwareMap);
         drive.init();
         intake.init();
         shooters.init();
+        MatchControls controls = new MatchControls();
 
         telemetry.addData("Status", "Initialized");
         telemetry.update();
@@ -102,286 +97,12 @@ public class MatchTeleOp extends LinearOpMode {
             double loopSeconds = loopTimer.seconds();
             loopTimer.reset();
 
-            // Left stick forward is negative, so flip it. Positive axial means drive forward.
-            double axial = -gamepad1.left_stick_y;
-            double lateral = gamepad1.left_stick_x;
-            double yaw = gamepad1.right_stick_x;
-
-            boolean slowDrive = gamepad1.right_trigger_pressed;
-            drive.drive(axial, lateral, yaw, slowDrive);
-            readIntakeControls(intake);
-            readOperatorControls(drive, intake, shooters, loopSeconds);
-
-            telemetry.addData("Status", "Run Time: " + runtime.toString());
-            telemetry.addData("Forward / Strafe / Turn", "%4.2f, %4.2f, %4.2f", axial, lateral, yaw);
-            telemetry.addData("Drive", slowDrive ? "slow %d%%" : "max %d%%",
-                    Math.round((slowDrive ? drive.getSlowScale() : drive.getMaxScale()) * 100));
-            telemetry.addData("Intake", intake.status());
-            telemetry.addData("Nectar / Pollen", "%s / %s",
-                    shooters.nectarStatus(),
-                    shooters.pollenStatus());
-            if (speedTrimEnabled) {
-                telemetry.addData("Trim", trimTarget.label());
-                telemetry.addData("Value", formatTrim(trimTarget, intake, drive));
-            } else {
-                telemetry.addData("Trim", "off");
-                telemetry.addData("Nectar / Pollen speed", "%d%% / %d%%",
-                        Math.round(shooters.getNectarPower() * 100),
-                        Math.round(shooters.getPollenPower() * 100));
-            }
+            MatchControls.DriveCommand command = controls.drive(gamepad1, drive);
+            controls.operate(gamepad2, drive, intake, shooters, loopSeconds);
+            controls.addMatchTelemetry(telemetry, runtime, command, drive, intake, shooters);
             telemetry.update();
         }
 
-        shooters.stop();
-        shooters.save();
-        intake.save();
-        drive.save();
-    }
-
-    private void readIntakeControls(Intake intake) {
-        // Cross wins over Circle or Square. Circle and Square together are ignored so they cannot fight.
-        if (gamepad2.cross) {
-            intake.request(Intake.Direction.STOPPED);
-        } else if (gamepad2.circle && !gamepad2.square) {
-            intake.request(Intake.Direction.FORWARD);
-        } else if (gamepad2.square && !gamepad2.circle) {
-            intake.request(Intake.Direction.REVERSE);
-        }
-        intake.update();
-    }
-
-    private void readOperatorControls(MecanumDrive drive, Intake intake, Shooters shooters, double loopSeconds) {
-        updateSpeedTrim(drive, intake, loopSeconds);
-
-        if (speedTrimEnabled) {
-            if (gamepad2.dpadUpWasPressed()) {
-                trimTarget = adjacentTarget(-1);
-            } else if (gamepad2.dpadDownWasPressed()) {
-                trimTarget = adjacentTarget(1);
-            }
-            adjustTrim(
-                    trimTarget,
-                    stickDelta(gamepad2.right_stick_y, loopSeconds, trimTarget.changePerSecond()),
-                    drive,
-                    intake);
-        }
-
-        // An idle gate follows its open position only while that gate's open value is selected.
-        shooters.setGatePreview(
-                speedTrimEnabled && trimTarget == TrimTarget.NECTAR_OPEN,
-                speedTrimEnabled && trimTarget == TrimTarget.POLLEN_OPEN);
-
-        // The bumper wins when it is held with its trigger. Consume the trigger edge
-        // so releasing the bumper does not count as a new shot.
-        if (gamepad2.left_bumper) {
-            shooters.cancelNectar();
-            gamepad2.leftTriggerWasPressed();
-        } else if (gamepad2.leftTriggerWasPressed()) {
-            shooters.startNectar();
-        }
-
-        if (gamepad2.right_bumper) {
-            shooters.cancelPollen();
-            gamepad2.rightTriggerWasPressed();
-        } else if (gamepad2.rightTriggerWasPressed()) {
-            shooters.startPollen();
-        }
-
-        shooters.update(loopSeconds);
-    }
-
-    private TrimTarget adjacentTarget(int direction) {
-        TrimTarget[] targets = TrimTarget.values();
-        int index = trimTarget.ordinal() + direction;
-        if (index < 0) {
-            index = targets.length - 1;
-        } else if (index >= targets.length) {
-            index = 0;
-        }
-        return targets[index];
-    }
-
-    private void adjustTrim(TrimTarget target, double delta, MecanumDrive drive, Intake intake) {
-        switch (target) {
-            case NECTAR_SPEED:
-                shooters.adjustNectar(Shooters.Part.SPEED, delta);
-                break;
-            case POLLEN_SPEED:
-                shooters.adjustPollen(Shooters.Part.SPEED, delta);
-                break;
-            case INTAKE_SPEED:
-                intake.adjustSpeed(delta);
-                break;
-            case DRIVE_MAX:
-                drive.adjustMax(delta);
-                break;
-            case DRIVE_SLOW:
-                drive.adjustSlow(delta);
-                break;
-            case NECTAR_BLOCK:
-                shooters.adjustNectar(Shooters.Part.BLOCK, delta);
-                break;
-            case NECTAR_OPEN:
-                shooters.adjustNectar(Shooters.Part.OPEN, delta);
-                break;
-            case POLLEN_BLOCK:
-                shooters.adjustPollen(Shooters.Part.BLOCK, delta);
-                break;
-            case POLLEN_OPEN:
-                shooters.adjustPollen(Shooters.Part.OPEN, delta);
-                break;
-            case NECTAR_SPIN_UP:
-                shooters.adjustNectar(Shooters.Part.SPIN_UP, delta);
-                break;
-            case NECTAR_RELEASE:
-                shooters.adjustNectar(Shooters.Part.RELEASE, delta);
-                break;
-            case NECTAR_CLOSE:
-                shooters.adjustNectar(Shooters.Part.CLOSE, delta);
-                break;
-            case POLLEN_SPIN_UP:
-                shooters.adjustPollen(Shooters.Part.SPIN_UP, delta);
-                break;
-            case POLLEN_RELEASE:
-                shooters.adjustPollen(Shooters.Part.RELEASE, delta);
-                break;
-            case POLLEN_CLOSE:
-                shooters.adjustPollen(Shooters.Part.CLOSE, delta);
-                break;
-            default:
-                break;
-        }
-    }
-
-    private String formatTrim(TrimTarget target, Intake intake, MecanumDrive drive) {
-        switch (target) {
-            case NECTAR_SPEED:
-                return shooters.formatNectar(Shooters.Part.SPEED);
-            case POLLEN_SPEED:
-                return shooters.formatPollen(Shooters.Part.SPEED);
-            case INTAKE_SPEED:
-                return percent(intake.getSpeed());
-            case DRIVE_MAX:
-                return percent(drive.getMaxScale());
-            case DRIVE_SLOW:
-                return percent(drive.getSlowScale());
-            case NECTAR_BLOCK:
-                return shooters.formatNectar(Shooters.Part.BLOCK);
-            case NECTAR_OPEN:
-                return shooters.formatNectar(Shooters.Part.OPEN);
-            case POLLEN_BLOCK:
-                return shooters.formatPollen(Shooters.Part.BLOCK);
-            case POLLEN_OPEN:
-                return shooters.formatPollen(Shooters.Part.OPEN);
-            case NECTAR_SPIN_UP:
-                return shooters.formatNectar(Shooters.Part.SPIN_UP);
-            case NECTAR_RELEASE:
-                return shooters.formatNectar(Shooters.Part.RELEASE);
-            case NECTAR_CLOSE:
-                return shooters.formatNectar(Shooters.Part.CLOSE);
-            case POLLEN_SPIN_UP:
-                return shooters.formatPollen(Shooters.Part.SPIN_UP);
-            case POLLEN_RELEASE:
-                return shooters.formatPollen(Shooters.Part.RELEASE);
-            case POLLEN_CLOSE:
-                return shooters.formatPollen(Shooters.Part.CLOSE);
-            default:
-                return "";
-        }
-    }
-
-    private static String percent(double fraction) {
-        return Math.round(fraction * 100) + "%";
-    }
-
-    private void updateSpeedTrim(MecanumDrive drive, Intake intake, double loopSeconds) {
-        if (!speedTrimEnabled) {
-            if (gamepad2.triangle) {
-                triangleHoldSeconds += loopSeconds;
-                if (triangleHoldSeconds >= TRIM_ENTER_HOLD_SECONDS) {
-                    speedTrimEnabled = true;
-                    ignoreTriangleUntilRelease = true;
-                    triangleHoldSeconds = 0;
-                    // The press that started this hold stays stored until read.
-                    // Clear it so releasing Triangle is not treated as the press that leaves trim.
-                    gamepad2.triangleWasPressed();
-                    // A D-pad press from before trim must not change the setting on entry.
-                    gamepad2.dpadUpWasPressed();
-                    gamepad2.dpadDownWasPressed();
-                }
-            } else {
-                triangleHoldSeconds = 0;
-            }
-            return;
-        }
-
-        if (ignoreTriangleUntilRelease) {
-            if (!gamepad2.triangle) {
-                ignoreTriangleUntilRelease = false;
-            }
-            return;
-        }
-
-        if (gamepad2.triangleWasPressed()) {
-            speedTrimEnabled = false;
-            shooters.save();
-            intake.save();
-            drive.save();
-        }
-    }
-
-    private double stickDelta(float stickY, double loopSeconds, double changePerSecond) {
-        if (Math.abs(stickY) < STICK_DEADZONE) {
-            return 0;
-        }
-        // Stick up is negative. Negating it makes up increase the setting and down decrease it.
-        return -stickY * changePerSecond * loopSeconds;
-    }
-
-    private enum TrimTarget {
-        NECTAR_SPEED("nectar speed"),
-        POLLEN_SPEED("pollen speed"),
-        INTAKE_SPEED("intake speed"),
-        DRIVE_MAX("drive max"),
-        DRIVE_SLOW("drive slow"),
-        NECTAR_BLOCK("nectar block"),
-        NECTAR_OPEN("nectar open"),
-        POLLEN_BLOCK("pollen block"),
-        POLLEN_OPEN("pollen open"),
-        NECTAR_SPIN_UP("nectar spin-up"),
-        NECTAR_RELEASE("nectar release"),
-        NECTAR_CLOSE("nectar close"),
-        POLLEN_SPIN_UP("pollen spin-up"),
-        POLLEN_RELEASE("pollen release"),
-        POLLEN_CLOSE("pollen close");
-
-        private final String label;
-
-        TrimTarget(String label) {
-            this.label = label;
-        }
-
-        private String label() {
-            return label;
-        }
-
-        private double changePerSecond() {
-            switch (this) {
-                case NECTAR_SPIN_UP:
-                case NECTAR_RELEASE:
-                case NECTAR_CLOSE:
-                case POLLEN_SPIN_UP:
-                case POLLEN_RELEASE:
-                case POLLEN_CLOSE:
-                    return Shooters.TIME_CHANGE_PER_SECOND;
-                case NECTAR_BLOCK:
-                case NECTAR_OPEN:
-                case POLLEN_BLOCK:
-                case POLLEN_OPEN:
-                    return Shooters.POSITION_CHANGE_PER_SECOND;
-                default:
-                    return Shooters.POWER_CHANGE_PER_SECOND;
-            }
-        }
+        MatchControls.stop(drive, intake, shooters);
     }
 }
