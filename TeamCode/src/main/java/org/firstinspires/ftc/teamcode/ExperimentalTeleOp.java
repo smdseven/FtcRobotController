@@ -4,6 +4,8 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.robotcore.external.Telemetry;
+
 /*
  * Experimental Teleop drives and runs the intake and shooters the same way as Match Teleop,
  * and adds sensor telemetry. Match Teleop is unchanged and remains the match program.
@@ -13,9 +15,10 @@ import com.qualcomm.robotcore.util.ElapsedTime;
  * The Driver Hub camera stream shows the Logitech C270.
  *
  * Configure these names: pinpoint, huskylens, webcam, color_sensor, touch_sensor,
- * limit_switch, and ranger. Give each I2C device its own port. A missing sensor stays
- * off its page and does not stop driving. The Ranger reading assumes the factory 20 degree
- * mode, with both switches toward the sensor.
+ * limit_switch, and ranger. Give each I2C device its own port. A missing motor, servo,
+ * or sensor is ignored and does not stop this OpMode. Match Teleop still requires every
+ * motor and servo. The Ranger reading assumes the factory 20 degree mode, with both
+ * switches toward the sensor.
  */
 @TeleOp(name = "Experimental Teleop", group = "Drive")
 public class ExperimentalTeleOp extends LinearOpMode {
@@ -28,9 +31,9 @@ public class ExperimentalTeleOp extends LinearOpMode {
         MecanumDrive drive = new MecanumDrive(hardwareMap);
         Intake intake = new Intake(hardwareMap);
         Shooters shooters = new Shooters(hardwareMap);
-        drive.init();
-        intake.init();
-        shooters.init();
+        drive.initAllowingMissing();
+        intake.initAllowingMissing();
+        shooters.initAllowingMissing();
         MatchControls controls = new MatchControls();
         ExperimentalSensors sensors = new ExperimentalSensors();
         sensors.start(hardwareMap);
@@ -39,6 +42,7 @@ public class ExperimentalTeleOp extends LinearOpMode {
         try {
             telemetry.addData("Status", "Initialized");
             telemetry.addData("Sensors", sensors.foundSummary());
+            addIgnored(telemetry, drive, intake, shooters);
             telemetry.update();
 
             waitForStart();
@@ -74,11 +78,37 @@ public class ExperimentalTeleOp extends LinearOpMode {
                 } else {
                     sensors.addTelemetry(telemetry, page);
                 }
+                addIgnored(telemetry, drive, intake, shooters);
                 telemetry.update();
             }
         } finally {
             sensors.close();
             MatchControls.stop(drive, intake, shooters);
         }
+    }
+
+    private static void addIgnored(
+            Telemetry telemetry,
+            MecanumDrive drive,
+            Intake intake,
+            Shooters shooters) {
+        String ignored = join(drive.missingDevices(), intake.missingDevices(), shooters.missingDevices());
+        if (!ignored.isEmpty()) {
+            telemetry.addData("Ignored", ignored);
+        }
+    }
+
+    private static String join(String... parts) {
+        StringBuilder joined = new StringBuilder();
+        for (String part : parts) {
+            if (part == null || part.isEmpty()) {
+                continue;
+            }
+            if (joined.length() > 0) {
+                joined.append(", ");
+            }
+            joined.append(part);
+        }
+        return joined.toString();
     }
 }

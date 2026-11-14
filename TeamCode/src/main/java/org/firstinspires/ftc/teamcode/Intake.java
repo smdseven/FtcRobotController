@@ -43,6 +43,7 @@ public class Intake {
     private static final double REVERSE_FRACTION = 0.5;
 
     private DcMotor motor = null;
+    private boolean allowMissing = false;
     private Direction applied = Direction.STOPPED;
     private Direction pending = null;
     private double speed = INITIAL_SPEED;
@@ -57,12 +58,42 @@ public class Intake {
     }
 
     public void init() {
-        speed = clamp(preferences.getFloat(KEY_SPEED, (float) INITIAL_SPEED));
+        loadSpeed();
         motor = hardwareMap.get(DcMotor.class, MOTOR_NAME);
+        configure(motor);
+        apply(Direction.STOPPED);
+    }
+
+    /**
+     * Experimental Teleop uses this so a missing intake motor is left unused.
+     * Match Teleop and autonomous call {@link #init()} and still stop when it is missing.
+     */
+    public void initAllowingMissing() {
+        allowMissing = true;
+        loadSpeed();
+        try {
+            motor = hardwareMap.tryGet(DcMotor.class, MOTOR_NAME);
+            if (motor != null) {
+                configure(motor);
+            }
+        } catch (RuntimeException e) {
+            motor = null;
+        }
+        apply(Direction.STOPPED);
+    }
+
+    public String missingDevices() {
+        return motor == null ? MOTOR_NAME : "";
+    }
+
+    private void loadSpeed() {
+        speed = clamp(preferences.getFloat(KEY_SPEED, (float) INITIAL_SPEED));
+    }
+
+    private static void configure(DcMotor motor) {
         motor.setDirection(DcMotor.Direction.FORWARD);
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        apply(Direction.STOPPED);
     }
 
     public void adjustSpeed(double delta) {
@@ -112,7 +143,7 @@ public class Intake {
         }
 
         pending = direction;
-        motor.setPower(0);
+        command(0);
         pauseTimer.reset();
     }
 
@@ -146,11 +177,25 @@ public class Intake {
     private void apply(Direction direction) {
         applied = direction;
         if (direction == Direction.FORWARD) {
-            motor.setPower(FORWARD_SIGN * speed);
+            command(FORWARD_SIGN * speed);
         } else if (direction == Direction.REVERSE) {
-            motor.setPower(REVERSE_SIGN * speed * REVERSE_FRACTION);
+            command(REVERSE_SIGN * speed * REVERSE_FRACTION);
         } else {
-            motor.setPower(0);
+            command(0);
+        }
+    }
+
+    private void command(double power) {
+        if (motor == null) {
+            return;
+        }
+        try {
+            motor.setPower(power);
+        } catch (RuntimeException e) {
+            if (!allowMissing) {
+                throw e;
+            }
+            motor = null;
         }
     }
 

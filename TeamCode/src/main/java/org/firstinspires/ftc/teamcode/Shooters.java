@@ -66,6 +66,7 @@ public class Shooters {
     private final SharedPreferences preferences;
     private final Lane nectar;
     private final Lane pollen;
+    private boolean allowMissing = false;
 
     public Shooters(HardwareMap hardwareMap) {
         this.hardwareMap = hardwareMap;
@@ -99,6 +100,25 @@ public class Shooters {
         pollen.load();
         nectar.bind();
         pollen.bind();
+    }
+
+    /**
+     * Experimental Teleop uses this so a missing shooter motor or gate is left unused.
+     * Match Teleop and autonomous call {@link #init()} and still stop when one is missing.
+     */
+    public void initAllowingMissing() {
+        allowMissing = true;
+        nectar.load();
+        pollen.load();
+        nectar.bindAllowingMissing();
+        pollen.bindAllowingMissing();
+    }
+
+    public String missingDevices() {
+        StringBuilder missing = new StringBuilder();
+        nectar.appendMissing(missing);
+        pollen.appendMissing(missing);
+        return missing.toString();
     }
 
     public void update(double seconds) {
@@ -268,19 +288,77 @@ public class Shooters {
 
         private void bind() {
             motor = hardwareMap.get(DcMotor.class, motorName);
-            motor.setDirection(motorDirection);
-            motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-            motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-
+            configureMotor(motor);
             gate = hardwareMap.get(Servo.class, gateName);
-            gate.setDirection(gateDirection);
-            if (gate instanceof PwmControl) {
-                ((PwmControl) gate).setPwmRange(
+            configureGate(gate);
+            resetPhase();
+        }
+
+        private void bindAllowingMissing() {
+            motor = acceptMotor();
+            gate = acceptGate();
+            resetPhase();
+        }
+
+        private DcMotor acceptMotor() {
+            try {
+                DcMotor found = hardwareMap.tryGet(DcMotor.class, motorName);
+                if (found == null) {
+                    return null;
+                }
+                configureMotor(found);
+                return found;
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+
+        private Servo acceptGate() {
+            try {
+                Servo found = hardwareMap.tryGet(Servo.class, gateName);
+                if (found == null) {
+                    return null;
+                }
+                configureGate(found);
+                return found;
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+
+        private void configureMotor(DcMotor found) {
+            found.setDirection(motorDirection);
+            found.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            found.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        }
+
+        private void configureGate(Servo found) {
+            found.setDirection(gateDirection);
+            if (found instanceof PwmControl) {
+                ((PwmControl) found).setPwmRange(
                         new PwmControl.PwmRange(GATE_PULSE_LOWER_US, GATE_PULSE_UPPER_US));
             }
+        }
+
+        private void resetPhase() {
             phase = Phase.IDLE;
             phaseSeconds = 0;
             applyOutputs();
+        }
+
+        private void appendMissing(StringBuilder missing) {
+            appendName(missing, motorName, motor);
+            appendName(missing, gateName, gate);
+        }
+
+        private void appendName(StringBuilder missing, String name, Object device) {
+            if (device != null) {
+                return;
+            }
+            if (missing.length() > 0) {
+                missing.append(", ");
+            }
+            missing.append(name);
         }
 
         private void start() {
@@ -414,11 +492,39 @@ public class Shooters {
         }
 
         private void applyOutputs() {
-            motor.setPower(phase == Phase.IDLE ? 0 : power);
+            commandMotor(phase == Phase.IDLE ? 0 : power);
             if (phase == Phase.RELEASE || (phase == Phase.IDLE && previewOpen)) {
-                gate.setPosition(open);
+                commandGate(open);
             } else {
-                gate.setPosition(block);
+                commandGate(block);
+            }
+        }
+
+        private void commandMotor(double commandedPower) {
+            if (motor == null) {
+                return;
+            }
+            try {
+                motor.setPower(commandedPower);
+            } catch (RuntimeException e) {
+                if (!allowMissing) {
+                    throw e;
+                }
+                motor = null;
+            }
+        }
+
+        private void commandGate(double position) {
+            if (gate == null) {
+                return;
+            }
+            try {
+                gate.setPosition(position);
+            } catch (RuntimeException e) {
+                if (!allowMissing) {
+                    throw e;
+                }
+                gate = null;
             }
         }
 

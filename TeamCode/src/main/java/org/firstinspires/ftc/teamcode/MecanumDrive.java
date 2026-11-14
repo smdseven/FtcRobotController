@@ -40,6 +40,7 @@ public class MecanumDrive {
     private DcMotor backLeftDrive = null;
     private DcMotor frontRightDrive = null;
     private DcMotor backRightDrive = null;
+    private boolean allowMissing = false;
     private double maxScale = INITIAL_MAX;
     private double slowScale = INITIAL_SLOW;
 
@@ -52,31 +53,68 @@ public class MecanumDrive {
     }
 
     public void init() {
+        loadScales();
+        frontLeftDrive = require(FRONT_LEFT, DcMotor.Direction.REVERSE);
+        backLeftDrive = require(BACK_LEFT, DcMotor.Direction.REVERSE);
+        frontRightDrive = require(FRONT_RIGHT, DcMotor.Direction.FORWARD);
+        backRightDrive = require(BACK_RIGHT, DcMotor.Direction.FORWARD);
+        stop();
+    }
+
+    /**
+     * Experimental Teleop uses this so a motor that is absent from the configuration,
+     * or that fails while it is claimed, is left unused. Match Teleop and autonomous
+     * call {@link #init()} and still stop when a drive motor is missing.
+     */
+    public void initAllowingMissing() {
+        allowMissing = true;
+        loadScales();
+        frontLeftDrive = accept(FRONT_LEFT, DcMotor.Direction.REVERSE);
+        backLeftDrive = accept(BACK_LEFT, DcMotor.Direction.REVERSE);
+        frontRightDrive = accept(FRONT_RIGHT, DcMotor.Direction.FORWARD);
+        backRightDrive = accept(BACK_RIGHT, DcMotor.Direction.FORWARD);
+        stop();
+    }
+
+    public String missingDevices() {
+        StringBuilder missing = new StringBuilder();
+        appendMissing(missing, FRONT_LEFT, frontLeftDrive);
+        appendMissing(missing, BACK_LEFT, backLeftDrive);
+        appendMissing(missing, FRONT_RIGHT, frontRightDrive);
+        appendMissing(missing, BACK_RIGHT, backRightDrive);
+        return missing.toString();
+    }
+
+    private void loadScales() {
         maxScale = clamp(preferences.getFloat(KEY_MAX, (float) INITIAL_MAX));
         slowScale = clamp(preferences.getFloat(KEY_SLOW, (float) INITIAL_SLOW));
-        frontLeftDrive = hardwareMap.get(DcMotor.class, FRONT_LEFT);
-        backLeftDrive = hardwareMap.get(DcMotor.class, BACK_LEFT);
-        frontRightDrive = hardwareMap.get(DcMotor.class, FRONT_RIGHT);
-        backRightDrive = hardwareMap.get(DcMotor.class, BACK_RIGHT);
+    }
 
+    private DcMotor require(String name, DcMotor.Direction direction) {
+        DcMotor motor = hardwareMap.get(DcMotor.class, name);
+        configure(motor, direction);
+        return motor;
+    }
+
+    private DcMotor accept(String name, DcMotor.Direction direction) {
+        try {
+            DcMotor motor = hardwareMap.tryGet(DcMotor.class, name);
+            if (motor == null) {
+                return null;
+            }
+            configure(motor, direction);
+            return motor;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static void configure(DcMotor motor, DcMotor.Direction direction) {
         // Left motors are reversed so a positive power drives the robot forward.
         // If a wheel spins the wrong way on the first test, flip that motor here.
-        frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
-        backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
-        frontRightDrive.setDirection(DcMotor.Direction.FORWARD);
-        backRightDrive.setDirection(DcMotor.Direction.FORWARD);
-
-        frontLeftDrive.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        backLeftDrive.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        frontRightDrive.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        backRightDrive.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-
-        frontLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        backLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        frontRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        backRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-
-        stop();
+        motor.setDirection(direction);
+        motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
     }
 
     /**
@@ -121,10 +159,46 @@ public class MecanumDrive {
             backRightPower /= max;
         }
 
-        frontLeftDrive.setPower(frontLeftPower * scale);
-        frontRightDrive.setPower(frontRightPower * scale);
-        backLeftDrive.setPower(backLeftPower * scale);
-        backRightDrive.setPower(backRightPower * scale);
+        command(frontLeftDrive, frontLeftPower * scale);
+        command(frontRightDrive, frontRightPower * scale);
+        command(backLeftDrive, backLeftPower * scale);
+        command(backRightDrive, backRightPower * scale);
+    }
+
+    private void command(DcMotor motor, double power) {
+        if (motor == null) {
+            return;
+        }
+        try {
+            motor.setPower(power);
+        } catch (RuntimeException e) {
+            if (!allowMissing) {
+                throw e;
+            }
+            forget(motor);
+        }
+    }
+
+    private void forget(DcMotor motor) {
+        if (motor == frontLeftDrive) {
+            frontLeftDrive = null;
+        } else if (motor == backLeftDrive) {
+            backLeftDrive = null;
+        } else if (motor == frontRightDrive) {
+            frontRightDrive = null;
+        } else if (motor == backRightDrive) {
+            backRightDrive = null;
+        }
+    }
+
+    private static void appendMissing(StringBuilder missing, String name, DcMotor motor) {
+        if (motor != null) {
+            return;
+        }
+        if (missing.length() > 0) {
+            missing.append(", ");
+        }
+        missing.append(name);
     }
 
     public void adjustMax(double delta) {

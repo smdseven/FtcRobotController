@@ -126,17 +126,25 @@ class ExperimentalSensors {
         }
 
         colorSensor = optional(hardwareMap, NormalizedColorSensor.class, "color_sensor");
-        if (colorSensor instanceof SwitchableLight) {
-            ((SwitchableLight) colorSensor).enableLight(true);
-        }
         if (colorSensor != null) {
-            colorSensor.setGain(COLOR_GAIN);
+            try {
+                if (colorSensor instanceof SwitchableLight) {
+                    ((SwitchableLight) colorSensor).enableLight(true);
+                }
+                colorSensor.setGain(COLOR_GAIN);
+            } catch (RuntimeException e) {
+                colorSensor = null;
+            }
         }
 
         touchSensor = optional(hardwareMap, TouchSensor.class, "touch_sensor");
         limitSwitch = optional(hardwareMap, DigitalChannel.class, "limit_switch");
         if (limitSwitch != null) {
-            limitSwitch.setMode(DigitalChannel.Mode.INPUT);
+            try {
+                limitSwitch.setMode(DigitalChannel.Mode.INPUT);
+            } catch (RuntimeException e) {
+                limitSwitch = null;
+            }
         }
         ranger = optional(hardwareMap, AnalogInput.class, "ranger");
     }
@@ -220,19 +228,23 @@ class ExperimentalSensors {
             telemetry.addData("Pinpoint", pinpointFault);
             return;
         }
-        telemetry.addData("Status", words(pinpoint.getDeviceStatus().name()));
-        telemetry.addData("Frequency", "%.0f Hz", pinpoint.getFrequency());
-        telemetry.addData("Loop", "%d us", pinpoint.getLoopTime());
-        telemetry.addData("X / Y", "%.2f in, %.2f in",
-                pinpoint.getPosX(DistanceUnit.INCH),
-                pinpoint.getPosY(DistanceUnit.INCH));
-        telemetry.addData("Heading", "%.1f deg", pinpoint.getHeading(AngleUnit.DEGREES));
-        telemetry.addData("Velocity", "%.2f in/s, %.2f in/s, %.1f deg/s",
-                pinpoint.getVelX(DistanceUnit.INCH),
-                pinpoint.getVelY(DistanceUnit.INCH),
-                pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES));
-        telemetry.addData("Encoder X / Y", "%d, %d", pinpoint.getEncoderX(), pinpoint.getEncoderY());
-        telemetry.addData("Offsets", "0 mm, 0 mm");
+        try {
+            telemetry.addData("Status", words(pinpoint.getDeviceStatus().name()));
+            telemetry.addData("Frequency", "%.0f Hz", pinpoint.getFrequency());
+            telemetry.addData("Loop", "%d us", pinpoint.getLoopTime());
+            telemetry.addData("X / Y", "%.2f in, %.2f in",
+                    pinpoint.getPosX(DistanceUnit.INCH),
+                    pinpoint.getPosY(DistanceUnit.INCH));
+            telemetry.addData("Heading", "%.1f deg", pinpoint.getHeading(AngleUnit.DEGREES));
+            telemetry.addData("Velocity", "%.2f in/s, %.2f in/s, %.1f deg/s",
+                    pinpoint.getVelX(DistanceUnit.INCH),
+                    pinpoint.getVelY(DistanceUnit.INCH),
+                    pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES));
+            telemetry.addData("Encoder X / Y", "%d, %d", pinpoint.getEncoderX(), pinpoint.getEncoderY());
+            telemetry.addData("Offsets", "0 mm, 0 mm");
+        } catch (RuntimeException e) {
+            telemetry.addData("Pinpoint", e.getClass().getSimpleName());
+        }
     }
 
     private void addAprilTag(Telemetry telemetry) {
@@ -241,9 +253,15 @@ class ExperimentalSensors {
             telemetry.addData("Webcam", "not configured");
             return;
         }
-        telemetry.addData("Camera", words(visionPortal.getCameraState().name()));
-        telemetry.addData("FPS", "%.1f", visionPortal.getFps());
-        List<AprilTagDetection> detections = aprilTag.getDetections();
+        List<AprilTagDetection> detections;
+        try {
+            telemetry.addData("Camera", words(visionPortal.getCameraState().name()));
+            telemetry.addData("FPS", "%.1f", visionPortal.getFps());
+            detections = aprilTag.getDetections();
+        } catch (RuntimeException e) {
+            telemetry.addData("Webcam", e.getClass().getSimpleName());
+            return;
+        }
         telemetry.addData("Detections", detections.size());
         int shown = 0;
         for (AprilTagDetection detection : detections) {
@@ -340,23 +358,27 @@ class ExperimentalSensors {
             telemetry.addData("Color", "not configured");
             return;
         }
-        telemetry.addData("Gain", "%.2f", colorSensor.getGain());
-        NormalizedRGBA color = colorSensor.getNormalizedColors();
-        telemetry.addData("Normalized RGBA", "%.3f, %.3f, %.3f, %.3f",
-                color.red, color.green, color.blue, color.alpha);
-        float[] hsv = new float[3];
-        Color.colorToHSV(color.toColor(), hsv);
-        telemetry.addData("HSV", "%.0f, %.3f, %.3f", hsv[0], hsv[1], hsv[2]);
-        if (colorSensor instanceof ColorSensor) {
-            ColorSensor raw = (ColorSensor) colorSensor;
-            telemetry.addData("Raw RGBA", "%d, %d, %d, %d", raw.red(), raw.green(), raw.blue(), raw.alpha());
-        }
-        if (colorSensor instanceof OpticalDistanceSensor) {
-            telemetry.addData("Light", "%.3f", ((OpticalDistanceSensor) colorSensor).getLightDetected());
-        }
-        if (colorSensor instanceof DistanceSensor) {
-            telemetry.addData("Proximity", "%.2f in",
-                    ((DistanceSensor) colorSensor).getDistance(DistanceUnit.INCH));
+        try {
+            telemetry.addData("Gain", "%.2f", colorSensor.getGain());
+            NormalizedRGBA color = colorSensor.getNormalizedColors();
+            telemetry.addData("Normalized RGBA", "%.3f, %.3f, %.3f, %.3f",
+                    color.red, color.green, color.blue, color.alpha);
+            float[] hsv = new float[3];
+            Color.colorToHSV(color.toColor(), hsv);
+            telemetry.addData("HSV", "%.0f, %.3f, %.3f", hsv[0], hsv[1], hsv[2]);
+            if (colorSensor instanceof ColorSensor) {
+                ColorSensor raw = (ColorSensor) colorSensor;
+                telemetry.addData("Raw RGBA", "%d, %d, %d, %d", raw.red(), raw.green(), raw.blue(), raw.alpha());
+            }
+            if (colorSensor instanceof OpticalDistanceSensor) {
+                telemetry.addData("Light", "%.3f", ((OpticalDistanceSensor) colorSensor).getLightDetected());
+            }
+            if (colorSensor instanceof DistanceSensor) {
+                telemetry.addData("Proximity", "%.2f in",
+                        ((DistanceSensor) colorSensor).getDistance(DistanceUnit.INCH));
+            }
+        } catch (RuntimeException e) {
+            telemetry.addData("Color", e.getClass().getSimpleName());
         }
     }
 
@@ -364,23 +386,35 @@ class ExperimentalSensors {
         if (touchSensor == null) {
             telemetry.addData("Touch", "not configured");
         } else {
-            telemetry.addData("Touch", touchSensor.isPressed() ? "pressed" : "not pressed");
+            try {
+                telemetry.addData("Touch", touchSensor.isPressed() ? "pressed" : "not pressed");
+            } catch (RuntimeException e) {
+                telemetry.addData("Touch", e.getClass().getSimpleName());
+            }
         }
         if (limitSwitch == null) {
             telemetry.addData("Limit", "not configured");
         } else {
-            boolean rawHigh = limitSwitch.getState();
-            telemetry.addData("Limit raw", rawHigh ? "high" : "low");
-            telemetry.addData("Limit", rawHigh ? "not pressed" : "pressed");
+            try {
+                boolean rawHigh = limitSwitch.getState();
+                telemetry.addData("Limit raw", rawHigh ? "high" : "low");
+                telemetry.addData("Limit", rawHigh ? "not pressed" : "pressed");
+            } catch (RuntimeException e) {
+                telemetry.addData("Limit", e.getClass().getSimpleName());
+            }
         }
         if (ranger == null) {
             telemetry.addData("Ranger", "not configured");
             return;
         }
-        double voltage = ranger.getVoltage();
-        double inches = voltage * RANGER_INCHES_PER_VOLT + RANGER_INCH_INTERCEPT;
-        telemetry.addData("Ranger voltage", "%.3f V  max %.2f V", voltage, ranger.getMaxVoltage());
-        telemetry.addData("Ranger 20 deg", "%.1f in", inches);
+        try {
+            double voltage = ranger.getVoltage();
+            double inches = voltage * RANGER_INCHES_PER_VOLT + RANGER_INCH_INTERCEPT;
+            telemetry.addData("Ranger voltage", "%.3f V  max %.2f V", voltage, ranger.getMaxVoltage());
+            telemetry.addData("Ranger 20 deg", "%.1f in", inches);
+        } catch (RuntimeException e) {
+            telemetry.addData("Ranger", e.getClass().getSimpleName());
+        }
     }
 
     private static String corners(Point[] corners) {
