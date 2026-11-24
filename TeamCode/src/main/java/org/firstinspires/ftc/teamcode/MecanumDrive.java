@@ -21,7 +21,8 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
  * slow-speed percentage by itself. driveUnscaled() applies no percentage, so a
  * timed autonomous path does not change length when those trims change. The two
  * percentages are stored in the Control Hub app's shared preferences, read in
- * init(), and committed as soon as they change. They affect Match Teleop only.
+ * init(), and committed as soon as they change. They affect teleop modes that
+ * call drive(). Autonomous uses driveUnscaled().
  */
 public class MecanumDrive {
 
