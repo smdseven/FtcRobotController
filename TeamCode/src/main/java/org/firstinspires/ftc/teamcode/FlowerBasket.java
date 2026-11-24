@@ -23,7 +23,7 @@ import java.util.Locale;
  * finish, then returns the slide to zero. A new request replaces one that is still
  * moving. Call update() once per loop.
  *
- * If the slide moves the wrong way, flip SLIDE_DIRECTION.
+ * SLIDE_DIRECTION is REVERSE so a positive rotation raises the slide.
  * Rotations and both gate positions are stored on the Control Hub and committed
  * as they change.
  */
@@ -46,7 +46,7 @@ public class FlowerBasket {
     private static final double INITIAL_OPEN = 0.80;
     private static final double SLIDE_POWER = 0.6;
     private static final int POSITION_TOLERANCE_TICKS = 30;
-    private static final DcMotor.Direction SLIDE_DIRECTION = DcMotor.Direction.FORWARD;
+    private static final DcMotor.Direction SLIDE_DIRECTION = DcMotor.Direction.REVERSE;
     private static final Servo.Direction GATE_DIRECTION = Servo.Direction.FORWARD;
 
     private final HardwareMap hardwareMap;

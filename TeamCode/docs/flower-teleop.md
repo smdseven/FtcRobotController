@@ -67,20 +67,26 @@ At full deflection, flywheel RPM changes by 300 RPM per second and stays from 0 
 
 While sorter magazine or sorter basket is selected, the sorter servo moves to that position. While extractor off or extractor on is selected, the extractor servo moves there. Leaving trim returns each servo to the side or state last chosen by its stick click.
 
-## Configuration names
+## Driver Hub configuration
 
-The Driver Hub configuration uses these names. Motor encoders plug into the encoder port next to the matching motor. They do not get their own device names.
+Create one configuration on the Driver Hub, save it, and make it the active configuration. Flower Teleop looks up each device by the configuration name. Type that name exactly, including the underscores.
 
-| Configuration name | Device |
-| --- | --- |
-| `front_left_drive` | Front left mecanum motor |
-| `back_left_drive` | Back left mecanum motor |
-| `front_right_drive` | Front right mecanum motor |
-| `back_right_drive` | Back right mecanum motor |
-| `intake_motor` | Intake motor |
-| `pollen_flywheel` | goBILDA 6000 RPM flywheel, with its encoder |
-| `pollen_feed` | goBILDA 435 RPM feed motor |
-| `flower_slide` | goBILDA 312 RPM viper-slide motor, with its encoder |
-| `flower_gate` | Servo that opens the gate at the top of the slide |
-| `pollen_sorter` | Servo that selects magazine or basket |
-| `flower_extractor` | Servo that extracts pollen from a flower |
+The Expansion Hub is a second hub. Connect it to the Control Hub with the RS485 data cable and the power lead. On the Driver Hub, open the menu, choose **Configure Robot**, then **New**. Open **Control Hub Portal**, then **Scan**. The Control Hub and the Expansion Hub should both appear. If the Expansion Hub does not appear, check that cable and the power lead, then scan again.
+
+Open the Control Hub for the four drive motors. Open the Expansion Hub for the intake, the pollen motors, the slide, and the three servos. On a motor row, choose **Motor** and type the name. On a servo row, choose **Servo**.
+
+| Hub | Connection | Port | Device to add | Configuration name | Connected device |
+| --- | --- | --- | --- | --- | --- |
+| Control Hub | Motor | 0 | Motor | `front_left_drive` | Front left mecanum drive motor |
+| Control Hub | Motor | 1 | Motor | `back_left_drive` | Back left mecanum drive motor |
+| Control Hub | Motor | 2 | Motor | `front_right_drive` | Front right mecanum drive motor |
+| Control Hub | Motor | 3 | Motor | `back_right_drive` | Back right mecanum drive motor |
+| Expansion Hub | Motor | 0 | Motor | `intake_motor` | Intake motor |
+| Expansion Hub | Motor | 1 | Motor | `pollen_flywheel` | goBILDA 6000 RPM flywheel |
+| Expansion Hub | Motor | 2 | Motor | `pollen_feed` | goBILDA 435 RPM feed motor |
+| Expansion Hub | Motor | 3 | Motor | `flower_slide` | goBILDA 312 RPM viper-slide motor |
+| Expansion Hub | Servo | 0 | Servo | `flower_gate` | Gate at the top of the viper slide |
+| Expansion Hub | Servo | 1 | Servo | `pollen_sorter` | Servo that selects magazine or basket |
+| Expansion Hub | Servo | 2 | Servo | `flower_extractor` | Servo that extracts pollen from a flower |
+
+The flywheel encoder plugs into Expansion Hub encoder port 1, the jack beside motor 1. The slide encoder plugs into Expansion Hub encoder port 3, the jack beside motor 3. An encoder does not get its own row in the configuration. The feed motor and the drive motors do not use an encoder. A missing motor or servo stops Flower Teleop when it starts.
