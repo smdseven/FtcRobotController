@@ -65,7 +65,7 @@ In order, the choices are flywheel RPM, feed power, intake speed, drive max, dri
 
 At full deflection, flywheel RPM changes by 300 RPM per second and stays from 0 to 6000. Slide rotations change by one turn per second and stay from 0 to 30. Feed power, drive speeds, intake speed, and every servo position change by 20 percentage points per second and stay from 0 to 1.
 
-While sorter magazine or sorter basket is selected, the sorter servo moves to that position. While extractor off or extractor on is selected, the extractor servo moves there. Leaving trim returns each servo to the side or state last chosen by its stick click.
+While gate open or gate closed is selected, the flower gate moves to that position. While sorter magazine or sorter basket is selected, the sorter servo moves to that position. While extractor off or extractor on is selected, the extractor servo moves there. Leaving a gate choice returns the gate to closed while the basket is down, and to open while the basket is raised. Leaving trim returns the sorter and extractor to the side or state last chosen by its stick click.
 
 ## Driver Hub configuration
 

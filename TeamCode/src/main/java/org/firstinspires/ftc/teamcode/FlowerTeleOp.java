@@ -132,9 +132,11 @@ public class FlowerTeleOp extends LinearOpMode {
             gamepad2.rightStickButtonWasPressed();
             sorter.setPreview(sorterPreview());
             extractor.setPreview(extractorPreview());
+            basket.setGatePreview(trimTarget == TrimTarget.GATE_OPEN, trimTarget == TrimTarget.GATE_CLOSED);
         } else {
             sorter.setPreview(null);
             extractor.setPreview(null);
+            basket.setGatePreview(false, false);
             if (gamepad2.rightStickButtonWasPressed()) {
                 sorter.toggle();
             }

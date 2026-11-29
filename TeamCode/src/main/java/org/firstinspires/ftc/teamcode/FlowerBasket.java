@@ -58,6 +58,8 @@ public class FlowerBasket {
     private double closed = INITIAL_CLOSED;
     private double open = INITIAL_OPEN;
     private boolean wantRaised = false;
+    private boolean previewOpen = false;
+    private boolean previewClosed = false;
     private Phase phase = Phase.LOWERED;
 
     public FlowerBasket(HardwareMap hardwareMap) {
@@ -98,20 +100,29 @@ public class FlowerBasket {
         }
     }
 
+    /**
+     * While trim is editing one gate endpoint, the servo moves there even if the
+     * slide is down. Passing both false returns the gate to the raise sequence.
+     */
+    public void setGatePreview(boolean showOpen, boolean showClosed) {
+        previewOpen = showOpen;
+        previewClosed = showClosed;
+    }
+
     public void update() {
         if (wantRaised) {
             commandSlide(targetTicks());
             if (atTicks(targetTicks())) {
                 phase = Phase.RAISED;
-                gate.setPosition(open);
+                applyGate(open);
             } else {
                 phase = Phase.RAISING;
-                gate.setPosition(closed);
+                applyGate(closed);
             }
             return;
         }
 
-        gate.setPosition(closed);
+        applyGate(closed);
         if (phase == Phase.CLOSING && closeTimer.seconds() < GATE_CLOSE_SECONDS) {
             return;
         }
@@ -193,6 +204,16 @@ public class FlowerBasket {
         }
         preferences.edit().putFloat(key, (float) updated).commit();
         return updated;
+    }
+
+    private void applyGate(double sequencePosition) {
+        if (previewOpen) {
+            gate.setPosition(open);
+        } else if (previewClosed) {
+            gate.setPosition(closed);
+        } else {
+            gate.setPosition(sequencePosition);
+        }
     }
 
     private void commandSlide(int ticks) {
