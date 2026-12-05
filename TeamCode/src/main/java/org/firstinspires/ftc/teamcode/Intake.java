@@ -57,11 +57,22 @@ public class Intake {
     }
 
     public void init() {
+        init(null);
+    }
+
+    /**
+     * Same setup as {@link #init()}. When currents is not null, the intake motor
+     * is registered for Flower Teleop current telemetry.
+     */
+    public void init(MotorCurrents currents) {
         speed = clamp(preferences.getFloat(KEY_SPEED, (float) INITIAL_SPEED));
         motor = hardwareMap.get(DcMotor.class, MOTOR_NAME);
         motor.setDirection(DcMotor.Direction.FORWARD);
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        if (currents != null) {
+            currents.addMechanism("intake", motor);
+        }
         apply(Direction.STOPPED);
     }
 

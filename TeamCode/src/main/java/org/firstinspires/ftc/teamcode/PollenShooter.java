@@ -6,49 +6,58 @@ import android.content.SharedPreferences;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.Servo;
 
 import java.util.Locale;
 
 /*
- * Pollen flywheel and the motor that feeds pollen into it.
+ * Pollen flywheel and the gate that lets pollen into it.
  *
  * pollen_flywheel is the goBILDA 6000 RPM motor. Its encoder plugs into the
- * encoder port beside that motor. pollen_feed is the goBILDA 435 RPM motor and
- * runs at a saved power, without using an encoder.
+ * encoder port beside that motor. pollen_gate is the positional servo that
+ * blocks or opens the path into the wheel.
  *
- * Call setFeeding(true) while the operator holds the shot control. update()
- * commands the saved flywheel RPM, and runs the feed motor only after the
- * measured RPM is within tolerance. setFeeding(false) stops the feed immediately
- * and commands the flywheel to zero. A saved target of 0 never runs the feed.
+ * Call setFeeding(true) while the shot control is held. update() commands the
+ * saved flywheel RPM, and moves the gate to its open position only after the
+ * measured RPM is within tolerance. setFeeding(false) closes the gate
+ * immediately and commands the flywheel to zero. A saved target of 0 never
+ * opens the gate.
  *
- * If a motor spins the wrong way on the first test, flip its direction below.
- * The RPM and feed power are stored on the Control Hub and committed as they change.
+ * If the flywheel or the gate moves the wrong way on the first test, flip its
+ * direction below. The RPM and both gate positions are stored on the Control
+ * Hub and committed as they change.
  */
 public class PollenShooter {
 
     public static final String FLYWHEEL_NAME = "pollen_flywheel";
-    public static final String FEED_NAME = "pollen_feed";
+    public static final String GATE_NAME = "pollen_gate";
     public static final double TICKS_PER_REVOLUTION = 28.0;
     public static final double RPM_TOLERANCE = 100.0;
     public static final double RPM_CHANGE_PER_SECOND = 300.0;
     public static final double POWER_CHANGE_PER_SECOND = 0.20;
+    public static final double POSITION_CHANGE_PER_SECOND = 0.20;
     public static final double MAX_RPM = 6000.0;
 
     private static final String PREFS_NAME = "pollen_shooter";
     private static final String KEY_RPM = "rpm";
-    private static final String KEY_FEED = "feed";
+    private static final String KEY_CLOSED = "gate_closed";
+    private static final String KEY_OPEN = "gate_open";
     private static final double INITIAL_RPM = 3000.0;
-    private static final double INITIAL_FEED_POWER = 0.5;
+    private static final double INITIAL_CLOSED = 0.20;
+    private static final double INITIAL_OPEN = 0.80;
     private static final DcMotor.Direction FLYWHEEL_DIRECTION = DcMotor.Direction.FORWARD;
-    private static final DcMotor.Direction FEED_DIRECTION = DcMotor.Direction.FORWARD;
+    private static final Servo.Direction GATE_DIRECTION = Servo.Direction.FORWARD;
 
     private final HardwareMap hardwareMap;
     private final SharedPreferences preferences;
     private DcMotorEx flywheel = null;
-    private DcMotor feed = null;
+    private Servo gate = null;
     private double targetRpm = INITIAL_RPM;
-    private double feedPower = INITIAL_FEED_POWER;
+    private double closed = INITIAL_CLOSED;
+    private double open = INITIAL_OPEN;
     private boolean feeding = false;
+    private boolean previewOpen = false;
+    private boolean previewClosed = false;
 
     public PollenShooter(HardwareMap hardwareMap) {
         this.hardwareMap = hardwareMap;
@@ -56,18 +65,28 @@ public class PollenShooter {
     }
 
     public void init() {
+        init(null);
+    }
+
+    /**
+     * Same setup as {@link #init()}. When currents is not null, the flywheel is
+     * registered for Flower Teleop current telemetry.
+     */
+    public void init(MotorCurrents currents) {
         targetRpm = clamp(preferences.getFloat(KEY_RPM, (float) INITIAL_RPM), 0, MAX_RPM);
-        feedPower = clamp(preferences.getFloat(KEY_FEED, (float) INITIAL_FEED_POWER), 0, 1);
+        closed = clamp(preferences.getFloat(KEY_CLOSED, (float) INITIAL_CLOSED), 0, 1);
+        open = clamp(preferences.getFloat(KEY_OPEN, (float) INITIAL_OPEN), 0, 1);
 
         flywheel = hardwareMap.get(DcMotorEx.class, FLYWHEEL_NAME);
         flywheel.setDirection(FLYWHEEL_DIRECTION);
         flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        feed = hardwareMap.get(DcMotor.class, FEED_NAME);
-        feed.setDirection(FEED_DIRECTION);
-        feed.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        feed.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        gate = hardwareMap.get(Servo.class, GATE_NAME);
+        gate.setDirection(GATE_DIRECTION);
+        if (currents != null) {
+            currents.addMechanism("flywheel", flywheel);
+        }
         stop();
     }
 
@@ -75,18 +94,22 @@ public class PollenShooter {
         this.feeding = feeding;
     }
 
+    /**
+     * While trim is editing one gate endpoint, the servo moves there. Passing
+     * both false returns it to the shot sequence.
+     */
+    public void setGatePreview(boolean showOpen, boolean showClosed) {
+        previewOpen = showOpen;
+        previewClosed = showClosed;
+    }
+
     public void update() {
         if (!feeding || targetRpm <= 0) {
             flywheel.setVelocity(0);
-            feed.setPower(0);
-            return;
-        }
-        flywheel.setVelocity(ticksPerSecond(targetRpm));
-        if (Math.abs(getMeasuredRpm() - targetRpm) <= RPM_TOLERANCE) {
-            feed.setPower(feedPower);
         } else {
-            feed.setPower(0);
+            flywheel.setVelocity(ticksPerSecond(targetRpm));
         }
+        applyGate();
     }
 
     public void stop() {
@@ -106,16 +129,12 @@ public class PollenShooter {
         save();
     }
 
-    public void adjustFeedPower(double delta) {
-        if (delta == 0) {
-            return;
-        }
-        double updated = clamp(feedPower + delta, 0, 1);
-        if (updated == feedPower) {
-            return;
-        }
-        feedPower = updated;
-        save();
+    public void adjustClosed(double delta) {
+        closed = adjustPosition(closed, delta, KEY_CLOSED);
+    }
+
+    public void adjustOpen(double delta) {
+        open = adjustPosition(open, delta, KEY_OPEN);
     }
 
     public double getTargetRpm() {
@@ -127,16 +146,18 @@ public class PollenShooter {
         return ticksPerSecond / TICKS_PER_REVOLUTION * 60.0;
     }
 
-    public double getFeedPower() {
-        return feedPower;
-    }
-
-    public String feedStatus() {
-        if (!feeding || targetRpm <= 0) {
-            return "off";
+    public String gateStatus() {
+        if (previewOpen) {
+            return "open";
         }
-        if (Math.abs(getMeasuredRpm() - targetRpm) <= RPM_TOLERANCE) {
-            return "feeding";
+        if (previewClosed) {
+            return "closed";
+        }
+        if (!feeding || targetRpm <= 0) {
+            return "closed";
+        }
+        if (atSpeed()) {
+            return "open";
         }
         return "waiting";
     }
@@ -145,15 +166,49 @@ public class PollenShooter {
         return String.format(Locale.US, "%.0f rpm", targetRpm);
     }
 
-    public String formatFeedPower() {
-        return Math.round(feedPower * 100) + "%";
+    public String formatClosed() {
+        return String.format(Locale.US, "%.2f", closed);
+    }
+
+    public String formatOpen() {
+        return String.format(Locale.US, "%.2f", open);
     }
 
     public void save() {
         preferences.edit()
                 .putFloat(KEY_RPM, (float) targetRpm)
-                .putFloat(KEY_FEED, (float) feedPower)
+                .putFloat(KEY_CLOSED, (float) closed)
+                .putFloat(KEY_OPEN, (float) open)
                 .commit();
+    }
+
+    private void applyGate() {
+        if (previewOpen) {
+            gate.setPosition(open);
+        } else if (previewClosed) {
+            gate.setPosition(closed);
+        } else if (feeding && targetRpm > 0 && atSpeed()) {
+            gate.setPosition(open);
+        } else {
+            gate.setPosition(closed);
+        }
+    }
+
+    private boolean atSpeed() {
+        return Math.abs(getMeasuredRpm() - targetRpm) <= RPM_TOLERANCE;
+    }
+
+    private double adjustPosition(double current, double delta, String key) {
+        if (delta == 0) {
+            return current;
+        }
+        double updated = clamp(current + delta, 0, 1);
+        if (updated == current) {
+            return current;
+        }
+        preferences.edit().putFloat(key, (float) updated).commit();
+        applyGate();
+        return updated;
     }
 
     private static double ticksPerSecond(double rpm) {

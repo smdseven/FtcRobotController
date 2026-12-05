@@ -53,6 +53,14 @@ public class MecanumDrive {
     }
 
     public void init() {
+        init(null);
+    }
+
+    /**
+     * Same setup as {@link #init()}. When currents is not null, the four drive
+     * motors are registered for Flower Teleop current telemetry.
+     */
+    public void init(MotorCurrents currents) {
         maxScale = clamp(preferences.getFloat(KEY_MAX, (float) INITIAL_MAX));
         slowScale = clamp(preferences.getFloat(KEY_SLOW, (float) INITIAL_SLOW));
         frontLeftDrive = hardwareMap.get(DcMotor.class, FRONT_LEFT);
@@ -76,6 +84,13 @@ public class MecanumDrive {
         backLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+
+        if (currents != null) {
+            currents.addDrive("FL", frontLeftDrive);
+            currents.addDrive("FR", frontRightDrive);
+            currents.addDrive("BL", backLeftDrive);
+            currents.addDrive("BR", backRightDrive);
+        }
 
         stop();
     }
