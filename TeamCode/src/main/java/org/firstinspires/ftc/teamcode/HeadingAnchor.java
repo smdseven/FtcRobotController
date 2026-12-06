@@ -100,14 +100,40 @@ public class HeadingAnchor {
             targetYaw = yawDegrees();
             holding = true;
         }
+        lastError = AngleUnit.normalizeDegrees(yawDegrees() - targetYaw);
+        drive.driveUnscaled(0, 0, yawPowerToward(targetYaw));
+    }
+
+    /**
+     * Clockwise power that twists toward targetYaw. The sweep uses this with
+     * {@link #yawDegrees()} so both features share the IMU initialized here.
+     * Returns 0 when no IMU is configured.
+     */
+    public double yawPowerToward(double targetYaw) {
+        if (imu == null) {
+            return 0;
+        }
         double error = AngleUnit.normalizeDegrees(yawDegrees() - targetYaw);
-        lastError = error;
-        double rate = yawRateDegreesPerSecond();
-        double yaw = YAW_RATE_GAIN_PER_DEGREE_PER_SECOND * rate;
+        double yaw = YAW_RATE_GAIN_PER_DEGREE_PER_SECOND * yawRateDegreesPerSecond();
         if (Math.abs(error) >= DEADBAND_DEGREES) {
             yaw += YAW_GAIN_PER_DEGREE * error;
         }
-        drive.driveUnscaled(0, 0, clamp(yaw, -1, 1));
+        return clamp(yaw, -1, 1);
+    }
+
+    public double yawDegrees() {
+        if (imu == null) {
+            return 0;
+        }
+        return imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.DEGREES);
+    }
+
+    public double yawRateDegreesPerSecond() {
+        if (imu == null) {
+            return 0;
+        }
+        AngularVelocity velocity = imu.getRobotAngularVelocity(AngleUnit.DEGREES);
+        return velocity.zRotationRate;
     }
 
     public void release() {
@@ -191,15 +217,6 @@ public class HeadingAnchor {
             throw new RuntimeException("Control Hub IMU did not initialize");
         }
         holding = false;
-    }
-
-    private double yawDegrees() {
-        return imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.DEGREES);
-    }
-
-    private double yawRateDegreesPerSecond() {
-        AngularVelocity velocity = imu.getRobotAngularVelocity(AngleUnit.DEGREES);
-        return velocity.zRotationRate;
     }
 
     private static boolean sameAxis(

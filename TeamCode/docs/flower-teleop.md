@@ -2,7 +2,7 @@
 
 Flower Teleop uses two controllers. Gamepad 1 is the driver. The driver also runs the intake and fires the pollen shooter. Gamepad 2 runs the flower basket, the sorter, and the flower extractor.
 
-Select **Flower Teleop** on the Driver Station. The button names below follow the labels in the robot code: Cross, Circle, Square, Triangle, L1, L2, and R2. On an Xbox-style pad those are A, B, X, Y, LB, LT, and RT.
+Select **Flower Teleop** on the Driver Station. The button names below follow the labels in the robot code: Cross, Circle, Square, Triangle, L1, L2, R1, and R2. On an Xbox-style pad those are A, B, X, Y, LB, LT, RB, and RT.
 
 Match Teleop is a separate program and still uses the nectar shooter and the servo-gated pollen shooter.
 
@@ -16,7 +16,9 @@ The intake keeps running after its button is released. D-pad up runs it forward 
 
 Hold R2 at least halfway to shoot. `pollen_flywheel` is the goBILDA 6000 RPM motor. Plug its encoder into the encoder port beside that motor. `pollen_gate` is the positional servo that blocks or opens the path into the wheel. It starts closed at 0.20 and open at 0.80. The flywheel spins toward its saved RPM, which starts at 3000 and can be trimmed up to 6000. The gate moves to its open position only while R2 stays held and the measured flywheel speed is within 100 RPM of the target. Releasing R2 closes the gate immediately and commands the flywheel to stop. A saved target of 0 never opens the gate. The operator's R2 does not fire the shooter.
 
-Hold Cross to anchor the robot. Cross is the X button. On the press, Flower Teleop remembers the heading from the Control Hub IMU. While Cross stays held, the sticks and L1 are ignored. The wheels get no forward or strafe power, so brake mode only resists a shove passively. Yaw power twists the robot back toward the remembered heading. Releasing Cross returns the sticks and L1 to normal on the next loop. If the IMU is not in the configuration, Cross leaves the drive alone and the anchor line says not configured. Circle, Square, Triangle, and d-pad right are unused.
+Hold Cross to anchor the robot. Cross is the X button. On the press, Flower Teleop remembers the heading from the Control Hub IMU. While Cross stays held, the sticks and L1 are ignored. The wheels get no forward or strafe power, so brake mode only resists a shove passively. Yaw power twists the robot back toward the remembered heading. Releasing Cross returns the sticks and L1 to normal on the next loop. If the IMU is not in the configuration, Cross leaves the drive alone and the anchor line says not configured.
+
+Hold R1, the right bumper, to sweep. On the press, Flower Teleop remembers the heading. The first move turns clockwise by the saved sweep angle, which starts at 15 degrees. The turn holds a steady rate until the heading reaches that side, then the robot swings to the same angle on the other side of the remembered heading. It does not slow to a stop between sides. It keeps swinging from side to side until R1 is released. Each swing after the first one covers twice the saved angle. The left stick still drives, and L1 still selects slow speed for that driving. The right stick is ignored while R1 is held. Changing sweep yaw while R1 is held moves the two sides immediately. The remembered heading stays the one from the press. R1 wins if it is held together with Cross. Releasing R1 returns the right stick on the next loop. A saved angle below 2 degrees does not move. If the IMU is not in the configuration, R1 leaves the drive alone and the sweep line says not configured. Circle, Square, Triangle, and d-pad right are unused.
 
 | Control | What it does |
 | --- | --- |
@@ -26,6 +28,7 @@ Hold Cross to anchor the robot. Cross is the X button. On the press, Flower Tele
 | D-pad up | Run the intake forward |
 | D-pad down | Run the intake in reverse |
 | D-pad left | Stop the intake |
+| R1 (right bumper) | Sweep the heading back and forth while held |
 | R2 (right trigger) | Spin the flywheel and open the pollen gate while the wheel is at speed |
 | Cross | Hold heading while held |
 
@@ -59,13 +62,19 @@ If the slide motor stays at or above 8 amps for 0.15 seconds, power goes to zero
 
 Hold Triangle for 3 seconds. Trim turns on. Releasing Triangle after that hold does not turn trim off. D-pad up and down choose the value, and the list wraps. The right stick raises or lowers the selected value. Only the vertical axis matters, and a stick barely off center is ignored. Press Triangle once to leave trim. The values are stored on the Control Hub as they change.
 
-In order, the choices are flywheel RPM, shooter closed, shooter open, intake speed, drive max, drive slow, slide raise, slide lower, slide speed, gate closed, gate open, sorter magazine, sorter basket, extractor off, extractor on, hub logo, and hub usb.
+In order, the choices are flywheel RPM, shooter closed, shooter open, intake speed, drive max, drive slow, sweep yaw, slide raise, slide lower, slide speed, gate closed, gate open, sorter magazine, sorter basket, extractor off, extractor on, hub logo, hub usb, auto stop, and stop time.
 
-At full deflection, flywheel RPM changes by 300 RPM per second and stays from 0 to 6000. Slide raise and slide lower change by one turn per second and stay from 0 to 30. Drive speeds, intake speed, slide speed, and every servo position change by 20 percentage points per second and stay from 0 to 1.
+At full deflection, flywheel RPM changes by 300 RPM per second and stays from 0 to 6000. Sweep yaw changes by 20 degrees per second and stays from 0 to 45. Stop time changes by 30 seconds per second and stays from 0:30 to 3:00. Slide raise and slide lower change by one turn per second and stay from 0 to 30. Drive speeds, intake speed, slide speed, and every servo position change by 20 percentage points per second and stay from 0 to 1.
+
+Auto stop starts on. Stop time starts at 2:00. Elapsed time starts when Play is pressed. When auto stop is on and that time is reached, the drive, intake, flywheel, and slide motors are commanded to stop, and the controls no longer move the motors or servos. The auto stop line says stopped. Stick up on the auto stop choice turns it on, and stick down turns it off. The stick must return to center before the next step. Turn auto stop off for practice.
 
 Hub logo is the direction the REV logo faces. Hub usb is the direction the USB ports face. Each facing is up, down, forward, backward, left, or right. The default is logo up and USB forward. The right stick steps one facing at a time, and it must return to center before the next step. Stick up selects the next facing in that order. Stick down selects the previous one. A facing that would put the logo and the USB ports on the same axis is skipped. Changing either facing applies it to the hub IMU immediately and drops the anchor's remembered heading.
 
 While shooter open or shooter closed is selected, the pollen gate moves to that position. Leaving that choice returns the gate to closed, unless the driver is holding R2 and the flywheel is at speed, in which case it returns to open. While gate open or gate closed is selected, the flower gate moves to that position. While sorter magazine or sorter basket is selected, the sorter servo moves to that position. While extractor off or extractor on is selected, the extractor servo moves there. Leaving a flower-gate choice returns the flower gate to closed while the basket is down, and to open while the basket is raised. Leaving trim returns the sorter and extractor to the side or state last chosen by its stick click.
+
+## Battery
+
+The Driver Station telemetry shows the robot battery voltage. The charge percentage is estimated from that voltage, from 10 V empty to 14.5 V full. The Control Hub reports 0% through Android's battery level, so that reading is not used.
 
 ## Motor current
 
