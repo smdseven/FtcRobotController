@@ -29,8 +29,12 @@ import java.util.Locale;
  * so a trim change applies to the next press. A new press replaces a move that
  * is still running. After a raise finishes, the motor keeps holding that
  * encoder position until a lower is requested, including while the gate closes.
- * A finished lower sets power to zero. Brake mode alone cannot hold the raised
- * carriage against its weight.
+ * A finished lower sets power to zero and closes the gate. Brake mode alone
+ * cannot hold the raised carriage against its weight.
+ *
+ * toggleGate() opens or closes the gate only while the slide is sitting down,
+ * so nectar can be dumped without a raise. A raise or a finished lower clears
+ * that choice and the normal sequence takes over.
  *
  * There is no limit switch. If the motor stays at or above the current alert
  * for OVERCURRENT_SECONDS, power goes to zero. A lower that stalls is treated
@@ -91,6 +95,7 @@ public class FlowerBasket {
     private boolean overActive = false;
     private boolean previewOpen = false;
     private boolean previewClosed = false;
+    private boolean dumpOpen = false;
     private Phase phase = Phase.LOWERED;
 
     public FlowerBasket(HardwareMap hardwareMap) {
@@ -176,6 +181,18 @@ public class FlowerBasket {
         previewClosed = showClosed;
     }
 
+    /**
+     * Open or close the gate while the basket is sitting down. Ignored while the
+     * slide is moving, raised, or stalled. A later raise or finished lower
+     * closes it again.
+     */
+    public void toggleGate() {
+        if (phase != Phase.LOWERED) {
+            return;
+        }
+        dumpOpen = !dumpOpen;
+    }
+
     public void update() {
         if (phase == Phase.CLOSING && closeTimer.seconds() >= GATE_CLOSE_SECONDS) {
             moveTarget = slide.getCurrentPosition() - ticksFor(moveTurns);
@@ -196,6 +213,7 @@ public class FlowerBasket {
                         commandSlide(moveTarget);
                     } else {
                         park();
+                        dumpOpen = false;
                         phase = Phase.LOWERED;
                         wantRaised = false;
                     }
@@ -270,6 +288,9 @@ public class FlowerBasket {
         if (phase == Phase.STALLED) {
             return "stalled";
         }
+        if (dumpOpen) {
+            return "lowered, gate open";
+        }
         return "lowered";
     }
 
@@ -305,6 +326,7 @@ public class FlowerBasket {
 
     private void startRaise() {
         wantRaised = true;
+        dumpOpen = false;
         retryAfterRelease = false;
         overActive = false;
         moveTarget = slide.getCurrentPosition() + ticksFor(raiseRotations);
@@ -328,6 +350,9 @@ public class FlowerBasket {
         park();
         awaitingRelease = true;
         retryAfterRelease = true;
+        if (lowering) {
+            dumpOpen = false;
+        }
         phase = lowering ? Phase.LOWERED : Phase.STALLED;
         wantRaised = false;
     }
@@ -373,6 +398,8 @@ public class FlowerBasket {
             gate.setPosition(open);
         } else if (previewClosed) {
             gate.setPosition(closed);
+        } else if (phase == Phase.LOWERED && dumpOpen) {
+            gate.setPosition(open);
         } else {
             gate.setPosition(sequencePosition);
         }

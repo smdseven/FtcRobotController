@@ -23,10 +23,12 @@ import java.util.Locale;
  * Cross holds the robot's heading. R1 sweeps the heading back and forth. Circle, Square,
  * and Triangle are unused.
  * Gamepad 2: L1 raises the basket and opens its gate, and L2 closes the gate and
- * lowers the basket. A right-stick click toggles the sorter. A left-stick click
- * toggles the extractor. Hold Triangle for 3 seconds to enter trim. A later
- * press leaves trim. Auto stop shuts the motors and servos down at the saved
- * match time. It starts on, at 2:00. Turn it off in trim for practice.
+ * lowers the basket. L1 does nothing for the first 60 seconds after Play.
+ * Square toggles the basket gate while the slide is down. A right-stick click
+ * toggles the sorter. A left-stick click toggles the extractor. Hold Triangle
+ * for 3 seconds to enter trim. A later press leaves trim. Auto stop shuts the
+ * motors and servos down at the saved match time. It starts on, at 2:00. Turn
+ * it off in trim for practice. The 60 second raise lock stays on either way.
  */
 @TeleOp(name = "Flower Teleop", group = "Drive")
 public class FlowerTeleOp extends LinearOpMode {
@@ -35,6 +37,7 @@ public class FlowerTeleOp extends LinearOpMode {
     private static final double TRIM_ENTER_HOLD_SECONDS = 3.0;
     private static final double FULL_BATTERY_VOLTAGE = 14.5;
     private static final double EMPTY_BATTERY_VOLTAGE = 10.0;
+    private static final double BASKET_RAISE_LOCK_SECONDS = 60.0;
 
     private final ElapsedTime runtime = new ElapsedTime();
     private final ElapsedTime loopTimer = new ElapsedTime();
@@ -117,7 +120,8 @@ public class FlowerTeleOp extends LinearOpMode {
                 readIntakeControls(intake);
                 pollen.setFeeding(gamepad1.right_trigger_pressed);
                 readOperatorControls(
-                        drive, intake, pollen, basket, sorter, extractor, anchor, sweep, matchLimit, loopSeconds);
+                        drive, intake, pollen, basket, sorter, extractor, anchor, sweep, matchLimit,
+                        loopSeconds, runtime.seconds());
             }
             currents.update();
 
@@ -142,7 +146,7 @@ public class FlowerTeleOp extends LinearOpMode {
             telemetry.addData("Intake", intake.status());
             telemetry.addData("Flywheel", "%.0f / %.0f rpm", pollen.getMeasuredRpm(), pollen.getTargetRpm());
             telemetry.addData("Pollen gate", pollen.gateStatus());
-            telemetry.addData("Basket", basket.status());
+            telemetry.addData("Basket", basketStatus(basket));
             telemetry.addData("Sorter", sorter.getSide() == PollenSorter.Side.MAGAZINE ? "magazine" : "basket");
             telemetry.addData("Extractor", extractor.getState() == FlowerExtractor.State.ON ? "on" : "off");
             telemetry.addData("Drive current", currents.driveStatus());
@@ -241,7 +245,8 @@ public class FlowerTeleOp extends LinearOpMode {
             HeadingAnchor anchor,
             YawSweep sweep,
             MatchLimit matchLimit,
-            double loopSeconds) {
+            double loopSeconds,
+            double elapsedSeconds) {
         updateSpeedTrim(drive, intake, pollen, basket, sorter, extractor, anchor, sweep, matchLimit, loopSeconds);
 
         if (speedTrimEnabled) {
@@ -271,6 +276,7 @@ public class FlowerTeleOp extends LinearOpMode {
             }
             gamepad2.leftStickButtonWasPressed();
             gamepad2.rightStickButtonWasPressed();
+            gamepad2.squareWasPressed();
             sorter.setPreview(sorterPreview());
             extractor.setPreview(extractorPreview());
             basket.setGatePreview(trimTarget == TrimTarget.GATE_OPEN, trimTarget == TrimTarget.GATE_CLOSED);
@@ -286,9 +292,13 @@ public class FlowerTeleOp extends LinearOpMode {
             if (gamepad2.leftStickButtonWasPressed()) {
                 extractor.toggle();
             }
+            if (gamepad2.squareWasPressed()) {
+                basket.toggleGate();
+            }
         }
 
-        if (gamepad2.left_bumper) {
+        boolean raiseLocked = elapsedSeconds < BASKET_RAISE_LOCK_SECONDS;
+        if (gamepad2.left_bumper && !raiseLocked) {
             basket.requestRaised(true);
         } else if (gamepad2.left_trigger_pressed) {
             basket.requestRaised(false);
@@ -459,6 +469,16 @@ public class FlowerTeleOp extends LinearOpMode {
             default:
                 return "";
         }
+    }
+
+    private String basketStatus(FlowerBasket basket) {
+        String status = basket.status();
+        double remaining = BASKET_RAISE_LOCK_SECONDS - runtime.seconds();
+        if (remaining <= 0) {
+            return status;
+        }
+        int seconds = (int) Math.ceil(remaining);
+        return status + String.format(Locale.US, ", raise in %d:%02d", seconds / 60, seconds % 60);
     }
 
     private static String percent(double fraction) {

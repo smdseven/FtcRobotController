@@ -38,14 +38,19 @@ Hold R1, the right bumper, to sweep. On the press, Flower Teleop remembers the h
 
 `flower_slide` is the goBILDA 312 RPM viper-slide motor. Plug its encoder into the encoder port beside that motor. One rotation is 537.7 encoder ticks. The program treats the position at startup as zero, so the slide must be down before the OpMode starts. Raise and lower are saved travel counts, not positions. Each starts at 3 turns. Slide speed starts at 60%. `flower_gate` is the servo on top of the slide.
 
-L1 drives the slide up by the saved raise turns, measured from where it is when L1 is pressed. The gate stays closed while it moves. When that travel finishes, the gate opens and the motor keeps holding that position until L2 is pressed. L2 closes the gate, holds the slide while it waits 0.3 seconds, then drives down by the saved lower turns from where the slide is after that wait. Power goes to zero when the lower travel finishes. A press replaces a move that is still running. Holding L1 and L2 together keeps the raise. Releasing both leaves the basket where that move stopped. Changing the turn counts while a move is running applies to the next press.
+L1 drives the slide up by the saved raise turns, measured from where it is when L1 is pressed. For the first 60 seconds after Play, L1 does nothing. Items cannot go into the flowers until the last minute of the two-minute teleop, so the slide stays down until that window opens. The basket line on the driver station counts it down, for example `raise in 0:42`. A finger already holding L1 starts the raise on the first loop after 60 seconds. Turning auto stop off for practice does not remove this lock.
+
+Once a raise is allowed, the gate stays closed while the slide moves. When that travel finishes, the gate opens and the motor keeps holding that position until L2 is pressed. L2 closes the gate, holds the slide while it waits 0.3 seconds, then drives down by the saved lower turns from where the slide is after that wait. Power goes to zero when the lower travel finishes, and the gate closes. A press replaces a move that is still running. Holding L1 and L2 together keeps the raise. Releasing both leaves the basket where that move stopped. Changing the turn counts while a move is running applies to the next press.
+
+Square toggles `flower_gate` open and closed only while the basket is lowered, so nectar collected early can be dumped without raising the slide. Square does nothing while the slide is moving, while it is raised, after a stall, and while trim is on. Starting a raise closes the gate for the lift. The basket line reads `lowered, gate open` while that dump gate is open.
 
 If the slide motor stays at or above 8 amps for 0.15 seconds, power goes to zero. A lower that stalls is treated as down, because the carriage has reached the bottom. A raise that stalls keeps the gate closed and the basket reports stalled. The button that caused the stop has to be released before the next press will move the slide again.
 
 | Control | What it does |
 | --- | --- |
-| L1 (left bumper) | Raise the slide, then open the gate |
+| L1 (left bumper) | Raise the slide, then open the gate. Ignored for the first 60 seconds |
 | L2 (left trigger) | Close the gate, then lower the slide |
+| Square | Toggle the gate while the basket is lowered |
 
 ### Sorter and extractor
 
