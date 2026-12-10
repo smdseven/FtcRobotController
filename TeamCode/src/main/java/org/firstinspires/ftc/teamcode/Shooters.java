@@ -11,7 +11,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import java.util.Locale;
 
 /*
- * Shared nectar and pollen shooters for every OpMode.
+ * Nectar and pollen shooters used by Basic Auto.
  *
  * The Driver Hub configuration assigns the Expansion Hub ports to nectar_shooter,
  * pollen_shooter, nectar_gate, and pollen_gate. This class is the one place those
@@ -23,8 +23,7 @@ import java.util.Locale;
  *
  * An activation runs one timed cycle: spin the wheel up with the gate blocking, open
  * the gate, close the gate while the wheel is still spinning, then stop the wheel.
- * Call update() once per loop. Autonomous code uses the same start, cancel, and update
- * methods and waits until the shooter is no longer busy.
+ * Basic Auto calls startPollen(), then update() until that cycle is no longer busy.
  *
  * Speed, both gate positions, and the three wait times are stored in the Control Hub
  * app's shared preferences. init() reads them before a motor or servo is commanded,

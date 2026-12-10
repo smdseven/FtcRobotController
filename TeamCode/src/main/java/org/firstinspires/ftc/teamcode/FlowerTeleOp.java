@@ -13,9 +13,9 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import java.util.Locale;
 
 /*
- * Flower Teleop uses the same mecanum drive as Match Teleop. The driver also runs
- * the intake and fires the pollen shooter. The operator runs the flower basket,
- * the pollen sorter, and the flower extractor. Match Teleop is unchanged.
+ * Flower Teleop drives the mecanum chassis. The driver also runs the intake and
+ * fires the pollen shooter. The operator runs the flower basket, the pollen
+ * sorter, and the flower extractor.
  *
  * Gamepad 1: left stick drives, right stick turns, and L1 holds slow speed.
  * D-pad up runs the intake forward, d-pad down runs it in reverse, and d-pad left

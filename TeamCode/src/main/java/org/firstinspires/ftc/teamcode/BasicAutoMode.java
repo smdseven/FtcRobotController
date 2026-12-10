@@ -30,9 +30,9 @@ import java.util.Locale;
  * Shoot fires pollen and waits until that cycle finishes. The wait uses the saved
  * shooter timings. Pause waits with the wheels stopped.
  * Motors and both shooters are stopped when the route ends or the opmode is stopped.
- * Selecting this OpMode also preselects Match Teleop for the driver-controlled period.
+ * Selecting this OpMode also preselects Flower Teleop for the driver-controlled period.
  */
-@Autonomous(name = "Basic Auto", group = "Auto", preselectTeleOp = "Match Teleop")
+@Autonomous(name = "Basic Auto", group = "Auto", preselectTeleOp = "Flower Teleop")
 public class BasicAutoMode extends LinearOpMode {
 
     private static final String PREFS_NAME = "basic_auto";

@@ -4,8 +4,6 @@ Flower Teleop uses two controllers. Gamepad 1 is the driver. The driver also run
 
 Select **Flower Teleop** on the Driver Station. The button names below follow the labels in the robot code: Cross, Circle, Square, Triangle, L1, L2, R1, and R2. On an Xbox-style pad those are A, B, X, Y, LB, LT, RB, and RT.
 
-Match Teleop is a separate program and still uses the nectar shooter and the servo-gated pollen shooter.
-
 ## Gamepad 1: driver, intake, and shooter
 
 The driver controls a mecanum drive. The left stick moves the robot, and the right stick turns it. Forward, strafe, and turn can be used together. If a combined command would ask the wheels for more than full power, every wheel is scaled down by the same amount so the direction stays the same. A saved max-speed percentage is then applied to all four wheels. It starts at 100%.
